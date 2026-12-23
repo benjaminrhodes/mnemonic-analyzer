@@ -1,34 +1,24 @@
-# Crypto Security 101: Learn by Building
+# Mnemonic Strength Analyzer
 
-> Build tools that actually teach you how crypto works under the hood.
+A CLI tool that analyzes BIP-39 mnemonic phrases for entropy, wordlist validity, and estimated strength, and prints key-derivation (KDF) recommendations.
 
-## Why This Course?
+## Purpose
 
-You use cryptocurrency every day — but how much do you actually understand about what's happening under the hood?
+This tool calculates the entropy of BIP-39 mnemonic phrases and rates their cryptographic strength. It helps developers and security engineers check that a seed phrase has a valid BIP-39 length and English wordlist membership, and it reports the entropy implied by that word count.
 
-This is a hands-on course for developers who want to:
-- **Understand** how crypto wallets actually work
-- **Build** real security tools (not just use them)
-- **Learn** by doing — every project solves a real problem
+## Features
 
-## What You'll Build
+- **Entropy calculation** — BIP-39 entropy from word count (128–256 bits for 12–24 words)
+- **Strength classification** — weak / moderate / strong with descriptions
+- **Cracking time estimates** — GPU-cluster attack scenario at 100,000 guesses/second
+- **KDF recommendations** — scrypt, argon2, and pbkdf2 parameters
+- **BIP-39 validation** — Checks each word against the English BIP-39 wordlist
+- **Language detection** — Reports a language guess from the first word
+- **CLI interface** — Human-readable, verbose, or JSON output
 
-| Project | Concepts Learned |
-|---------|------------------|
-| **1. Mnemonic Analyzer** | Entropy, BIP-39, randomness, seed phrases |
-| **2. Key Derivation Engine** | KDFs (scrypt, argon2, pbkdf2), password hashing |
-| **3. Wallet Validator** | Address formats, checksum validation, network prefixes |
-| **4. Transaction Signing Demo** | Elliptic curves, digital signatures, ECDSA |
+## What is BIP-39?
 
-By the end, you'll understand why "12 random words" isn't enough — and how to build systems that are actually secure.
-
-## Project 1: Mnemonic Analyzer
-
-Your first tool analyzes BIP-39 seed phrases (those 12-24 word lists your wallet gives you).
-
-### What is BIP-39?
-
-When you create a crypto wallet, it generates a **mnemonic phrase** — a list of words that represents your private key. Here's how it works:
+When you create a crypto wallet, it typically generates a **mnemonic phrase** — a list of words that encodes entropy used to derive keys:
 
 ```
 Random bytes (128-256 bits) → BIP-39 wordlist → Your seed phrase
@@ -39,13 +29,24 @@ Random bytes (128-256 bits) → BIP-39 wordlist → Your seed phrase
 abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about
 ```
 
-That string of words represents 128 bits of entropy. But here's the thing — most people don't understand what that actually means.
+A 12-word phrase of this form represents 128 bits of entropy plus a 4-bit checksum.
 
-### What This Tool Does
+## Installation
 
 ```bash
-# Analyze any mnemonic phrase
-mnemonic-analyzer analyze "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+git clone https://github.com/benjaminrhodes/mnemonic-analyzer.git
+cd mnemonic-analyzer
+pip install -e .
+```
+
+## Usage
+
+Run these commands from the repository root.
+
+### Analyze a mnemonic phrase
+
+```bash
+python -m src.cli analyze "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
 ```
 
 Output:
@@ -59,77 +60,115 @@ Output:
   Entropy:
     Bits:         128
     Checksum:      4 bits
-    Total:        132 bits
+    Total:         132 bits
 
   Strength:       MODERATE
     Acceptable for most use cases. Consider 24 words for higher security.
 
   Cracking Time (estimated):
     1.08e+26 years
+
+  KDF Recommendations:
+    SCRYPT:
+      Memory-hard function, recommended for key derivation
+    ARGON2:
+      Winner of Password Hashing Competition
+    PBKDF2:
+      Widely supported, NIST approved
 ```
 
-### What You'll Learn
-
-1. **Entropy** — Why more words = more security
-2. **BIP-39** — The standard that makes wallet recovery possible
-3. **Checksums** — How the last word validates the rest
-4. **Strength classification** — What "128 bits" actually means
-
-## Installation
+### Verbose mode (detailed breakdown)
 
 ```bash
-git clone https://github.com/benjaminrhodes/mnemonic-analyzer.git
-cd mnemonic-analyzer
-pip install -e .
-
-# Run the analyzer
-mnemonic-analyzer analyze "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+python -m src.cli analyze "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about" --verbose
 ```
 
-## Course Roadmap
+### JSON output (for scripting)
 
-### Phase 1: Foundations (Complete)
-- [x] Entropy & randomness
-- [x] BIP-39 wordlists
-- [x] CLI tool basics
+```bash
+python -m src.cli analyze "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about" --json
+```
 
-### Phase 2: Key Derivation (In Progress)
-- [ ] Understanding KDFs
-- [ ] scrypt vs argon2 vs pbkdf2
-- [ ] Building a key derivation engine
+```json
+{
+  "word_count": 12,
+  "entropy_bits": 128,
+  "checksum_bits": 4,
+  "total_bits": 132,
+  "language": "en",
+  "wordlist_valid": true,
+  "strength": "moderate",
+  "strength_description": "Acceptable for most use cases. Consider 24 words for higher security.",
+  "cracking_time_years": 1.0790283070806014e+26,
+  "kdf_recommendations": {
+    "scrypt": { "n": 262144, "r": 8, "p": 1 },
+    "argon2": { "type": "id", "m": 65536, "t": 3, "p": 4 },
+    "pbkdf2": { "iterations": 600000, "hash": "sha256" }
+  }
+}
+```
 
-### Phase 3: Advanced
-- [ ] HD wallets (BIP-32)
-- [ ] Address generation
-- [ ] Transaction signing basics
+### Supported wordlists
 
-## Who Is This For?
+```bash
+python -m src.cli wordlist
+```
 
-- **Developers** who use crypto but want to understand it
-- **Security professionals** who need to audit wallet implementations
-- **Curious engineers** who learn by building
+## Understanding the Output
 
-## Prerequisites
+### Entropy Bits
 
-- Basic Python knowledge
-- Familiarity with the command line
-- Curiosity about how things work
+| Words | Entropy | Checksum | Total |
+|-------|---------|----------|-------|
+| 12    | 128     | 4        | 132   |
+| 15    | 160     | 5        | 165   |
+| 18    | 192     | 6        | 198   |
+| 21    | 224     | 7        | 231   |
+| 24    | 256     | 8        | 264   |
 
-## Contributing
+Checksum length is derived from word count. This tool does not verify the BIP-39 checksum bits encoded in the last word.
 
-This is a learning project. Found a bug? Have a suggestion? PRs welcome.
+### Strength Classification
+
+- **weak** (<128 bits): Vulnerable to brute-force. Not recommended.
+- **moderate** (128–255 bits): Acceptable for most use cases. 24 words recommended for higher security.
+- **strong** (≥256 bits): Industry standard. Resistant to current brute-force capabilities.
+
+### Cracking Time
+
+Estimates assume a dedicated GPU cluster performing 100,000 guesses/second against a properly configured KDF (scrypt/argon2). This is a simplified model of brute-force search over the entropy space.
+
+## Development
+
+```bash
+# Clone and install with dev dependencies
+git clone https://github.com/benjaminrhodes/mnemonic-analyzer.git
+cd mnemonic-analyzer
+pip install -e ".[dev]"
+
+# Run tests
+pytest tests/ -v
+
+# Lint
+ruff check src/ tests/
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
+
+## Security
+
+- **Uses synthetic seeds only** for testing
+- **Does not store or transmit** any sensitive data
+- **Local computation only** — no network requests
+- **For educational purposes** — do not paste real wallet mnemonics into this tool
 
 ## Disclaimer
 
-⚠️ **Educational purposes only.** This code helps you learn about crypto security — don't use it to generate real wallets or handle actual cryptocurrency without understanding the full security implications.
+This code is for learning about mnemonic entropy and BIP-39 structure. Do not use it to generate real wallets or handle actual cryptocurrency without understanding the full security implications.
 
 ## License
 
 MIT
-
----
-
-**Next:** [Project 2: Building a Key Derivation Engine →](./projects/02-key-derivation.md)
 
 ---
 
